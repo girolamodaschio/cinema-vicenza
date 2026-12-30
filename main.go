@@ -125,6 +125,11 @@ func htmlToText(raw string) string {
 	reStyle := regexp.MustCompile(`(?is)<style.*?</style>`)
 	raw = reStyle.ReplaceAllString(raw, "")
 
+	// The category filter menu sits right before the first film, whose own
+	// category would otherwise be confused with the menu entries.
+	reFilter := regexp.MustCompile(`(?is)<span class="filter__item-label">.*?</span>`)
+	raw = reFilter.ReplaceAllString(raw, "")
+
 	reHeadOpen := regexp.MustCompile(`(?i)<h[1-6][^>]*>`)
 	raw = reHeadOpen.ReplaceAllString(raw, "\n@@TITLE@@")
 	reHeadClose := regexp.MustCompile(`(?i)</h[1-6]>`)

@@ -60,3 +60,14 @@ func TestOriginalVersionIgnoresLegend(t *testing.T) {
 		}
 	}
 }
+
+func TestOutdoorScreeningIgnoresFilterMenu(t *testing.T) {
+	const menu = `<h1>Programmazione</h1><span class="filter__item-label">Cinema sotto le stelle</span>`
+	const film = `<h3>Coward</h3><p>martedì 5 Gennaio 2027</p><p>16:15</p>`
+	for category, want := range map[string]bool{"Prime visioni": false, "Cinema sotto le stelle": true} {
+		films := extractFilmData(htmlToText(menu+`<li><span>`+category+`</span></li>`+film), "martedì 5 Gennaio 2027")
+		if len(films) != 1 || films[0].OutdoorScreening != want {
+			t.Errorf("%s: want outdoor=%v, got %+v", category, want, films)
+		}
+	}
+}
