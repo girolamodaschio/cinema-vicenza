@@ -1,4 +1,4 @@
-name: Update Odeon Vicenza schedule
+name: Update Vicenza cinema schedules
 
 on:
   schedule:
@@ -24,14 +24,18 @@ jobs:
 
       - name: Generate weekly schedule (JSON + HTML)
         run: >
-          go run main.go -week
+          go run . -week
           -out docs/programmazione.json
+          -all docs/cinema-vicenza.json
           -html docs/index.html
 
+      # Runs even if the previous step failed: when only some cinemas can't be
+      # read, the others are still published and the run is marked as failed.
       - name: Commit and push (only if something changed)
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/programmazione.json docs/index.html docs/robots.txt docs/sitemap.xml
+          git add docs
           git diff --staged --quiet || git commit -m "Update schedule $(date -u +'%Y-%m-%d %H:%M UTC')"
           git push

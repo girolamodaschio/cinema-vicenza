@@ -1,6 +1,6 @@
 {
   "cinema": "Cinema Odeon Vicenza",
-  "updated_at": "30-12-2026 11:36 UTC",
+  "updated_at": "30-12-2026 12:52 CET",
   "days": [
     {
       "date": "mercoledì 30 Dicembre 2026",
@@ -44,7 +44,7 @@
           "showtimes": [
             "20:45"
           ],
-          "original_version": false,
+          "original_version": true,
           "outdoor_screening": false
         }
       ]
@@ -66,7 +66,7 @@
           "showtimes": [
             "16:00"
           ],
-          "original_version": false,
+          "original_version": true,
           "outdoor_screening": false
         },
         {
@@ -113,7 +113,7 @@
           "showtimes": [
             "20:30"
           ],
-          "original_version": false,
+          "original_version": true,
           "outdoor_screening": false
         },
         {
@@ -169,7 +169,7 @@
           "showtimes": [
             "21:15"
           ],
-          "original_version": false,
+          "original_version": true,
           "outdoor_screening": false
         }
       ]
@@ -208,7 +208,7 @@
           "showtimes": [
             "20:30"
           ],
-          "original_version": false,
+          "original_version": true,
           "outdoor_screening": false
         },
         {
@@ -318,7 +318,7 @@
           "showtimes": [
             "21:30"
           ],
-          "original_version": false,
+          "original_version": true,
           "outdoor_screening": false
         }
       ]
