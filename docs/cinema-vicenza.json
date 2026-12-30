@@ -1,11 +1,11 @@
 {
-  "updated_at": "30-12-2026 12:52 CET",
+  "updated_at": "30-12-2026 13:02 CET",
   "cinemas": [
     {
       "id": "odeon",
       "name": "Cinema Odeon Vicenza",
       "url": "https://www.odeonline.it/programmazione/",
-      "updated_at": "30-12-2026 12:52 CET",
+      "updated_at": "30-12-2026 13:02 CET",
       "stale": false,
       "days": [
         {
@@ -335,7 +335,7 @@
       "id": "spazio-roma",
       "name": "Cinema Spazio Roma",
       "url": "https://www.spazio-roma.it/cinema/",
-      "updated_at": "30-12-2026 12:52 CET",
+      "updated_at": "30-12-2026 13:02 CET",
       "stale": false,
       "days": [
         {
@@ -905,7 +905,7 @@
       "id": "patronato-leone-xiii",
       "name": "Cinema Patronato Leone XIII",
       "url": "https://www.patronatoleone13.org/cinema/",
-      "updated_at": "30-12-2026 12:52 CET",
+      "updated_at": "30-12-2026 13:02 CET",
       "stale": false,
       "days": [
         {
@@ -1037,7 +1037,7 @@
       "id": "araceli",
       "name": "Cinema Araceli",
       "url": "https://www.araceli.it/cinema/",
-      "updated_at": "30-12-2026 12:52 CET",
+      "updated_at": "30-12-2026 13:02 CET",
       "stale": false,
       "days": [
         {
