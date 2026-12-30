@@ -177,7 +177,7 @@ func extractFilmData(text, targetDate string) []Film {
 	timeRe := regexp.MustCompile(`\b\d{1,2}:\d{2}\b`)
 	// The marker counts only right after a showtime: every card also contains
 	// a hidden legend ("✱ Proiezione in lingua originale").
-	originalRe := regexp.MustCompile(`\d{1,2}:\d{2}\s*✱`)
+	originalRe := regexp.MustCompile(`\d{1,2}:\d{2}[ \t\x{a0}]*✱`)
 	spaces := regexp.MustCompile(`\s+`)
 
 	var results []Film
