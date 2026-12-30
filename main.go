@@ -1,16 +1,17 @@
-// main.go
-//
-// Fetches the weekly schedule of Cinema Odeon Vicenza
-// (https://www.odeonline.it/programmazione/) and prints it to the screen;
-// optionally exports it to JSON and/or a static HTML page, useful for
-// publishing e.g. via GitHub Actions + GitHub Pages.
+// Fetches the schedules of the cinemas in Vicenza listed in sources.go and
+// prints them to the screen; optionally exports them to JSON and/or a static
+// HTML page, useful for publishing e.g. via GitHub Actions + GitHub Pages.
 //
 // Usage:
-//   go run main.go                        (today)
-//   go run main.go -date 25-07-2026        (specific date)
-//   go run main.go -week                   (next 7 days)
-//   go run main.go -week \
-//       -out docs/programmazione.json -html docs/index.html
+//
+//	go run .                          (today)
+//	go run . -date 25-07-2026         (specific date)
+//	go run . -week                    (next 7 days)
+//	go run . -week -out docs/programmazione.json \
+//	    -all docs/cinema-vicenza.json -html docs/index.html
+//
+// If a cinema can't be read, its last published schedule is kept, the other
+// cinemas are still exported and the exit status is 1.
 //
 // No external dependencies: standard library only.
 package main
@@ -28,6 +29,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -73,7 +75,7 @@ func fetchHTML(url string) (string, error) {
 		if body, err = fetchOnce(client, url); err == nil {
 			return body, nil
 		}
-		fmt.Fprintf(os.Stderr, "Tentativo %d/%d fallito: %v\n", attempt, fetchAttempts, err)
+		fmt.Fprintf(os.Stderr, "Tentativo %d/%d fallito (%s): %v\n", attempt, fetchAttempts, url, err)
 		if attempt < fetchAttempts {
 			time.Sleep(delay)
 			delay *= 2
@@ -160,7 +162,25 @@ type DaySchedule struct {
 	Films   []Film `json:"films"`
 }
 
-// Schedule is the full structure exported to JSON.
+// AllSchedules is the structure exported to JSON for all the cinemas.
+type AllSchedules struct {
+	UpdatedAt string           `json:"updated_at"`
+	Cinemas   []CinemaSchedule `json:"cinemas"`
+}
+
+// CinemaSchedule is the schedule of one cinema. Stale means the last update
+// failed and Days comes from an earlier run (see UpdatedAt).
+type CinemaSchedule struct {
+	ID        string        `json:"id"`
+	Name      string        `json:"name"`
+	URL       string        `json:"url"`
+	UpdatedAt string        `json:"updated_at"`
+	Stale     bool          `json:"stale"`
+	Days      []DaySchedule `json:"days"`
+}
+
+// Schedule is the original single-cinema (Odeon) JSON structure, kept
+// unchanged for existing consumers.
 type Schedule struct {
 	Cinema    string        `json:"cinema"`
 	UpdatedAt string        `json:"updated_at"`
@@ -240,7 +260,7 @@ func extractFilmData(text, targetDate string) []Film {
 			results = append(results, Film{
 				Title:            title,
 				Showtimes:        showtimes,
-				OriginalVersion:  originalVersion,
+				OriginalVersion:  originalVersion || originalTextRe.MatchString(title),
 				OutdoorScreening: outdoorScreening,
 			})
 		}
@@ -260,7 +280,7 @@ func lastNChars(s string, n int) string {
 
 // sortFilms sorts films by ascending start time.
 func sortFilms(films []Film) {
-	sort.Slice(films, func(i, j int) bool {
+	sort.SliceStable(films, func(i, j int) bool {
 		oi, oj := "", ""
 		if len(films[i].Showtimes) > 0 {
 			oi = films[i].Showtimes[0]
@@ -345,20 +365,10 @@ type jsonLDGraph struct {
 // buildJSONLD generates the schema.org markup (WebPage + one ScreeningEvent
 // per screening with a known time), to be embedded in a <script
 // type="application/ld+json"> tag in the HTML page.
-func buildJSONLD(sched Schedule, pageTitle, description string) (template.JS, error) {
+func buildJSONLD(all AllSchedules, pageTitle, description string) (template.JS, error) {
 	loc, err := time.LoadLocation("Europe/Rome")
 	if err != nil {
 		loc = time.UTC
-	}
-
-	theater := jsonLDMovieTheater{
-		Type: "MovieTheater",
-		Name: sched.Cinema,
-		Address: jsonLDAddress{
-			Type:            "PostalAddress",
-			AddressLocality: "Vicenza",
-			AddressCountry:  "IT",
-		},
 	}
 
 	graph := []interface{}{
@@ -371,37 +381,48 @@ func buildJSONLD(sched Schedule, pageTitle, description string) (template.JS, er
 		},
 	}
 
-	for _, day := range sched.Days {
-		date, err := time.ParseInLocation("2006-01-02", day.DateISO, loc)
-		if err != nil {
-			continue
+	for _, cinema := range all.Cinemas {
+		theater := jsonLDMovieTheater{
+			Type: "MovieTheater",
+			Name: cinema.Name,
+			Address: jsonLDAddress{
+				Type:            "PostalAddress",
+				AddressLocality: "Vicenza",
+				AddressCountry:  "IT",
+			},
 		}
-		for _, f := range day.Films {
-			for _, showtime := range f.Showtimes {
-				var hour, minute int
-				if _, err := fmt.Sscanf(showtime, "%d:%d", &hour, &minute); err != nil {
-					continue
+		for _, day := range cinema.Days {
+			date, err := time.ParseInLocation("2006-01-02", day.DateISO, loc)
+			if err != nil {
+				continue
+			}
+			for _, f := range day.Films {
+				for _, showtime := range f.Showtimes {
+					var hour, minute int
+					if _, err := fmt.Sscanf(showtime, "%d:%d", &hour, &minute); err != nil {
+						continue
+					}
+					start := time.Date(date.Year(), date.Month(), date.Day(), hour, minute, 0, 0, loc)
+					var notes []string
+					if f.OriginalVersion {
+						notes = append(notes, "Proiezione in versione originale.")
+					}
+					if f.OutdoorScreening {
+						notes = append(notes, "Rassegna Cinema sotto le stelle.")
+					}
+					eventDescription := strings.Join(notes, " ")
+					graph = append(graph, jsonLDScreeningEvent{
+						Type:      "ScreeningEvent",
+						StartDate: start.Format(time.RFC3339),
+						WorkPresented: jsonLDMovie{
+							Type: "Movie",
+							Name: f.Title,
+						},
+						Location:    theater,
+						URL:         publicSiteURL,
+						Description: eventDescription,
+					})
 				}
-				start := time.Date(date.Year(), date.Month(), date.Day(), hour, minute, 0, 0, loc)
-				var notes []string
-				if f.OriginalVersion {
-					notes = append(notes, "Proiezione in versione originale.")
-				}
-				if f.OutdoorScreening {
-					notes = append(notes, "Rassegna Cinema sotto le stelle.")
-				}
-				eventDescription := strings.Join(notes, " ")
-				graph = append(graph, jsonLDScreeningEvent{
-					Type:      "ScreeningEvent",
-					StartDate: start.Format(time.RFC3339),
-					WorkPresented: jsonLDMovie{
-						Type: "Movie",
-						Name: f.Title,
-					},
-					Location:    theater,
-					URL:         publicSiteURL,
-					Description: eventDescription,
-				})
 			}
 		}
 	}
@@ -414,14 +435,51 @@ func buildJSONLD(sched Schedule, pageTitle, description string) (template.JS, er
 	return template.JS(b), nil
 }
 
-// pageData extends Schedule with the fields used only for SEO/AEO in the
-// HTML page (not part of the separately exported public JSON).
+// pageData is what the HTML template receives: the schedules regrouped by
+// day, plus the fields used only for SEO/AEO.
 type pageData struct {
-	Schedule
+	UpdatedAt   string
+	Cinemas     []CinemaSchedule
+	Days        []pageDay
 	PageTitle   string
 	Description string
 	PageURL     string
 	JSONLD      template.JS
+}
+
+type pageDay struct {
+	Date    string
+	Cinemas []pageCinema
+	Empty   []string // names of the cinemas without screenings that day
+}
+
+type pageCinema struct {
+	Name, URL string
+	Films     []Film
+}
+
+// pageDays regroups the schedules by day. A stale cinema may lack some days:
+// those are left out instead of being shown as days without screenings.
+func pageDays(all AllSchedules, from time.Time, numDays int) []pageDay {
+	var out []pageDay
+	for i := 0; i < numDays; i++ {
+		date := from.AddDate(0, 0, i)
+		day := pageDay{Date: italianDateString(date)}
+		for _, c := range all.Cinemas {
+			for _, d := range c.Days {
+				if d.DateISO != date.Format(isoDate) {
+					continue
+				}
+				if len(d.Films) == 0 {
+					day.Empty = append(day.Empty, c.Name)
+				} else {
+					day.Cinemas = append(day.Cinemas, pageCinema{c.Name, c.URL, d.Films})
+				}
+			}
+		}
+		out = append(out, day)
+	}
+	return out
 }
 
 const pageHTMLTemplate = `<!DOCTYPE html>
@@ -434,7 +492,7 @@ const pageHTMLTemplate = `<!DOCTYPE html>
 <link rel="canonical" href="{{.PageURL}}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="{{.Cinema}}">
+<meta property="og:site_name" content="Cinema Vicenza">
 <meta property="og:title" content="{{.PageTitle}}">
 <meta property="og:description" content="{{.Description}}">
 <meta property="og:url" content="{{.PageURL}}">
@@ -454,16 +512,27 @@ const pageHTMLTemplate = `<!DOCTYPE html>
   .vo { color: #b34700; font-size: 0.8rem; }
   .stelle { color: #1a5276; font-size: 0.8rem; }
   .orari { color: #333; }
+  .cinema { margin: 0.9rem 0 1.2rem; }
+  .cinema h3 { font-size: 0.95rem; margin: 0 0 0.2rem; }
+  .cinema h3 a { color: #7a1f2b; text-decoration: none; }
+  .cinema h3 a:hover { text-decoration: underline; }
+  .avviso { background: #fff4e0; padding: 0.5rem 0.8rem; font-size: 0.85rem; }
   .vuoto { color: #999; font-style: italic; }
 </style>
 </head>
 <body>
-  <h1>🎬 Programmazione Cinema Odeon Vicenza</h1>
-  <div class="aggiornato">Aggiornato il: {{.UpdatedAt}}</div>
+  <h1>🎬 Programmazione cinema di Vicenza</h1>
+  <div class="aggiornato">Aggiornato il: {{.UpdatedAt}}<br>
+    Fonti: {{range $i, $c := .Cinemas}}{{if $i}}, {{end}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}</div>
+  {{range .Cinemas}}{{if .Stale}}
+  <p class="avviso">⚠️ {{.Name}}: ultimo aggiornamento non riuscito{{if .UpdatedAt}}, orari del {{.UpdatedAt}}{{else}}, orari non disponibili{{end}}.</p>
+  {{end}}{{end}}
   {{range .Days}}
   <div class="giorno">
     <h2>📅 {{.Date}}</h2>
-    {{if .Films}}
+    {{range .Cinemas}}
+    <div class="cinema">
+      <h3><a href="{{.URL}}">{{.Name}}</a></h3>
       {{range .Films}}
       <div class="film">
         <span class="titolo">{{.Title}}</span>
@@ -472,20 +541,20 @@ const pageHTMLTemplate = `<!DOCTYPE html>
         <div class="orari">🕒 {{if .Showtimes}}{{range $i, $o := .Showtimes}}{{if $i}}, {{end}}{{$o}}{{end}}{{else}}orario da confermare{{end}}</div>
       </div>
       {{end}}
-    {{else}}
-      <div class="vuoto">Nessuna proiezione trovata.</div>
+    </div>
     {{end}}
+    {{if .Empty}}<div class="vuoto">Nessuna proiezione: {{range $i, $n := .Empty}}{{if $i}}, {{end}}{{$n}}{{end}}.</div>{{end}}
   </div>
   {{end}}
 </body>
 </html>
 `
 
-func writeJSON(path string, sched Schedule) error {
+func writeJSON(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil && filepath.Dir(path) != "." {
 		return err
 	}
-	data, err := json.MarshalIndent(sched, "", "  ")
+	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -521,7 +590,7 @@ func writeRobotsAndSitemap(dir string) error {
   <url>
     <loc>%s</loc>
     <lastmod>%s</lastmod>
-    <changefreq>weekly</changefreq>
+    <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
 </urlset>
@@ -529,14 +598,91 @@ func writeRobotsAndSitemap(dir string) error {
 	return os.WriteFile(filepath.Join(dir, "sitemap.xml"), []byte(sitemap), 0644)
 }
 
+// loadPrevious reads the schedules published by an earlier run. A missing or
+// unreadable file just means there is nothing to fall back to.
+func loadPrevious(path string) map[string]CinemaSchedule {
+	previous := map[string]CinemaSchedule{}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return previous
+	}
+	var all AllSchedules
+	if err := json.Unmarshal(data, &all); err != nil {
+		return previous
+	}
+	for _, c := range all.Cinemas {
+		previous[c.ID] = c
+	}
+	return previous
+}
+
+// staleSchedule returns the previous schedule limited to the days that are
+// still relevant.
+func staleSchedule(src Source, previous CinemaSchedule, from time.Time) CinemaSchedule {
+	c := CinemaSchedule{ID: src.ID, Name: src.Name, URL: src.PageURL,
+		UpdatedAt: previous.UpdatedAt, Stale: true, Days: []DaySchedule{}}
+	for _, d := range previous.Days {
+		if d.DateISO >= from.Format(isoDate) {
+			c.Days = append(c.Days, d)
+		}
+	}
+	return c
+}
+
+// collect fetches all the sources concurrently. The returned errors are
+// keyed by source ID.
+func collect(list []Source, previous map[string]CinemaSchedule, from time.Time, numDays int, now string) ([]CinemaSchedule, map[string]error) {
+	cinemas := make([]CinemaSchedule, len(list))
+	errs := make([]error, len(list))
+	var wg sync.WaitGroup
+	for i, src := range list {
+		wg.Add(1)
+		go func(i int, src Source) {
+			defer wg.Done()
+			raw, err := fetchHTML(src.FetchURL)
+			var screenings []Screening
+			if err == nil {
+				screenings, err = src.Parse(raw, from, numDays)
+			}
+			if err != nil {
+				errs[i] = err
+				cinemas[i] = staleSchedule(src, previous[src.ID], from)
+				return
+			}
+			cinemas[i] = CinemaSchedule{ID: src.ID, Name: src.Name, URL: src.PageURL,
+				UpdatedAt: now, Days: groupByDay(screenings, from, numDays)}
+		}(i, src)
+	}
+	wg.Wait()
+
+	failed := map[string]error{}
+	for i, err := range errs {
+		if err != nil {
+			failed[list[i].ID] = err
+		}
+	}
+	return cinemas, failed
+}
+
+func fatal(message string, err error) {
+	fmt.Println(message, err)
+	os.Exit(1)
+}
+
 func main() {
 	weekFlag := flag.Bool("week", false, "show/export the next 7 days instead of just one")
 	dateFlag := flag.String("date", "", "specific date in dd-mm-yyyy format (default: today)")
-	outFlag := flag.String("out", "", "output JSON file path (e.g. docs/programmazione.json)")
+	outFlag := flag.String("out", "", "output JSON file path for the Odeon only (e.g. docs/programmazione.json)")
+	allFlag := flag.String("all", "", "output JSON file path for all the cinemas (e.g. docs/cinema-vicenza.json)")
 	htmlOutFlag := flag.String("html", "", "output HTML file path (e.g. docs/index.html)")
 	flag.Parse()
 
-	target := time.Now()
+	rome, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		rome = time.UTC
+	}
+	target := time.Now().In(rome)
+	now := target.Format("02-01-2006 15:04 MST")
 	if *dateFlag != "" {
 		t, err := time.Parse("02-01-2006", *dateFlag)
 		if err != nil {
@@ -545,100 +691,90 @@ func main() {
 		}
 		target = t
 	}
-
-	rawHTML, err := fetchHTML(showtimesURL)
-	if err != nil {
-		fmt.Println("Errore nel recupero della pagina:", err)
-		os.Exit(1)
-	}
-	text := htmlToText(rawHTML)
-	if !dateRe.MatchString(text) {
-		// Fail instead of overwriting the published schedule with an empty one.
-		fmt.Println("Errore: nessuna data trovata nella pagina (struttura cambiata o pagina di blocco)")
-		os.Exit(1)
-	}
-
 	numDays := 1
 	if *weekFlag {
 		numDays = 7
 	}
 
-	var days []DaySchedule
-	for i := 0; i < numDays; i++ {
-		day := target.AddDate(0, 0, i)
-		dateStr := italianDateString(day)
-		films := extractFilmData(text, dateStr)
-		sortFilms(films)
-		days = append(days, DaySchedule{
-			Date:    dateStr,
-			DateISO: day.Format("2006-01-02"),
-			Films:   films,
-		})
+	previous := map[string]CinemaSchedule{}
+	if *allFlag != "" {
+		previous = loadPrevious(*allFlag)
 	}
-
-	sched := Schedule{
-		Cinema:    "Cinema Odeon Vicenza",
-		UpdatedAt: time.Now().Format("02-01-2006 15:04 MST"),
-		Days:      days,
-	}
+	cinemas, failed := collect(sources, previous, target, numDays, now)
+	all := AllSchedules{UpdatedAt: now, Cinemas: cinemas}
 
 	// Always print to screen, regardless of the generated files.
-	if *weekFlag {
-		fmt.Println("🎬 Programmazione settimanale — Cinema Odeon Vicenza")
-		fmt.Println()
-	} else {
-		fmt.Printf("🎬 Programmazione Cinema Odeon Vicenza — %s\n\n", days[0].Date)
-	}
-	for _, d := range days {
-		printDay(d.Date, d.Films)
+	for _, c := range cinemas {
+		fmt.Printf("🎬 %s\n\n", c.Name)
+		for _, d := range c.Days {
+			printDay(d.Date, d.Films)
+		}
 	}
 
 	if *outFlag != "" {
-		if err := writeJSON(*outFlag, sched); err != nil {
-			fmt.Println("Errore nella scrittura del file JSON:", err)
-			os.Exit(1)
+		if _, bad := failed["odeon"]; bad {
+			fmt.Println("⚠️ JSON Odeon non aggiornato:", *outFlag)
+		} else {
+			for _, c := range cinemas {
+				if c.ID != "odeon" {
+					continue
+				}
+				if err := writeJSON(*outFlag, Schedule{Cinema: c.Name, UpdatedAt: c.UpdatedAt, Days: c.Days}); err != nil {
+					fatal("Errore nella scrittura del file JSON:", err)
+				}
+				fmt.Println("✅ JSON scritto in:", *outFlag)
+			}
 		}
-		fmt.Println("✅ JSON scritto in:", *outFlag)
+	}
+	if *allFlag != "" {
+		if err := writeJSON(*allFlag, all); err != nil {
+			fatal("Errore nella scrittura del file JSON:", err)
+		}
+		fmt.Println("✅ JSON scritto in:", *allFlag)
 	}
 	if *htmlOutFlag != "" {
-		var pageTitle, description string
+		period := "per " + italianDateString(target)
+		titlePeriod := italianDateShort(target)
 		if *weekFlag {
-			pageTitle = fmt.Sprintf("Programmazione Cinema Odeon Vicenza – %s / %s",
-				italianDateShort(target), italianDateShort(target.AddDate(0, 0, numDays-1)))
-			description = fmt.Sprintf(
-				"Film e orari degli spettacoli al Cinema Odeon di Vicenza per la settimana dal %s al %s. Aggiornato il %s.",
-				italianDateShort(target), italianDateShort(target.AddDate(0, 0, numDays-1)), sched.UpdatedAt)
-		} else {
-			pageTitle = fmt.Sprintf("Programmazione Cinema Odeon Vicenza – %s", italianDateShort(target))
-			description = fmt.Sprintf(
-				"Film e orari degli spettacoli al Cinema Odeon di Vicenza per %s. Aggiornato il %s.",
-				days[0].Date, sched.UpdatedAt)
+			last := italianDateShort(target.AddDate(0, 0, numDays-1))
+			period = fmt.Sprintf("dal %s al %s", italianDateShort(target), last)
+			titlePeriod += " / " + last
 		}
+		pageTitle := "Programmazione cinema di Vicenza – " + titlePeriod
+		description := fmt.Sprintf(
+			"Film e orari dei cinema Odeon, Spazio Roma, Patronato Leone XIII e Araceli di Vicenza %s. Aggiornato il %s.",
+			period, now)
 
-		jsonLD, err := buildJSONLD(sched, pageTitle, description)
+		jsonLD, err := buildJSONLD(all, pageTitle, description)
 		if err != nil {
-			fmt.Println("Errore nella generazione dei dati strutturati:", err)
-			os.Exit(1)
+			fatal("Errore nella generazione dei dati strutturati:", err)
 		}
-
 		data := pageData{
-			Schedule:    sched,
+			UpdatedAt:   now,
+			Cinemas:     cinemas,
+			Days:        pageDays(all, target, numDays),
 			PageTitle:   pageTitle,
 			Description: description,
 			PageURL:     publicSiteURL,
 			JSONLD:      jsonLD,
 		}
-
 		if err := writeHTML(*htmlOutFlag, data); err != nil {
-			fmt.Println("Errore nella scrittura del file HTML:", err)
-			os.Exit(1)
+			fatal("Errore nella scrittura del file HTML:", err)
 		}
 		fmt.Println("✅ HTML scritto in:", *htmlOutFlag)
 
 		if err := writeRobotsAndSitemap(filepath.Dir(*htmlOutFlag)); err != nil {
-			fmt.Println("Errore nella scrittura di robots.txt/sitemap.xml:", err)
-			os.Exit(1)
+			fatal("Errore nella scrittura di robots.txt/sitemap.xml:", err)
 		}
 		fmt.Println("✅ robots.txt e sitemap.xml scritti in:", filepath.Dir(*htmlOutFlag))
+	}
+
+	for _, src := range sources {
+		if err, bad := failed[src.ID]; bad {
+			fmt.Printf("❌ %s: %v\n", src.Name, err)
+		}
+	}
+	if len(failed) > 0 {
+		os.Exit(1)
 	}
 }
