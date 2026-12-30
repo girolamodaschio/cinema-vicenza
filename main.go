@@ -53,13 +53,43 @@ func italianDateShort(t time.Time) string {
 	return fmt.Sprintf("%d %s", t.Day(), monthNames[int(t.Month())])
 }
 
+const (
+	fetchAttempts = 4
+	fetchTimeout  = 60 * time.Second
+)
+
+// fetchRetryDelay is the wait before the second attempt; it doubles after
+// each further failure. It is a variable so tests can shorten it.
+var fetchRetryDelay = 15 * time.Second
+
+// fetchHTML downloads a page, retrying because the site often times out or
+// answers with a temporary error.
 func fetchHTML(url string) (string, error) {
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{Timeout: fetchTimeout}
+	delay := fetchRetryDelay
+	var err error
+	for attempt := 1; attempt <= fetchAttempts; attempt++ {
+		var body string
+		if body, err = fetchOnce(client, url); err == nil {
+			return body, nil
+		}
+		fmt.Fprintf(os.Stderr, "Tentativo %d/%d fallito: %v\n", attempt, fetchAttempts, err)
+		if attempt < fetchAttempts {
+			time.Sleep(delay)
+			delay *= 2
+		}
+	}
+	return "", err
+}
+
+func fetchOnce(client *http.Client, url string) (string, error) {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+	// Identify honestly as a script: the site rejects requests that claim to
+	// be a browser but don't behave like one, and Go's default User-Agent.
+	req.Header.Set("User-Agent", "schedule-fetcher/1.0")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "it-IT,it;q=0.9,en;q=0.8")
 	resp, err := client.Do(req)
@@ -67,12 +97,20 @@ func fetchHTML(url string) (string, error) {
 		return "", err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("site responded with HTTP status %d", resp.StatusCode)
-	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return "", err
+	}
+	if resp.StatusCode != http.StatusOK {
+		// Headers and the start of the body tell an anti-bot challenge apart
+		// from an ordinary server error.
+		snippet := strings.Join(strings.Fields(string(body)), " ")
+		if r := []rune(snippet); len(r) > 300 {
+			snippet = string(r[:300])
+		}
+		return "", fmt.Errorf("site responded with HTTP status %d (server=%q, sg-captcha=%q, cf-mitigated=%q, body=%q)",
+			resp.StatusCode, resp.Header.Get("Server"), resp.Header.Get("Sg-Captcha"),
+			resp.Header.Get("Cf-Mitigated"), snippet)
 	}
 	return string(body), nil
 }
@@ -86,6 +124,11 @@ func htmlToText(raw string) string {
 	raw = reScript.ReplaceAllString(raw, "")
 	reStyle := regexp.MustCompile(`(?is)<style.*?</style>`)
 	raw = reStyle.ReplaceAllString(raw, "")
+
+	// The category filter menu sits right before the first film, whose own
+	// category would otherwise be confused with the menu entries.
+	reFilter := regexp.MustCompile(`(?is)<span class="filter__item-label">.*?</span>`)
+	raw = reFilter.ReplaceAllString(raw, "")
 
 	reHeadOpen := regexp.MustCompile(`(?i)<h[1-6][^>]*>`)
 	raw = reHeadOpen.ReplaceAllString(raw, "\n@@TITLE@@")
@@ -124,18 +167,22 @@ type Schedule struct {
 	Days      []DaySchedule `json:"days"`
 }
 
+// dateRe matches Italian date strings as published on the site (e.g. "venerdì
+// 24 Luglio 2026"): the day/month names must stay Italian since they're the
+// literal words used by the source site.
+var dateRe = regexp.MustCompile(
+	`(?i)(domenica|lunedì|martedì|mercoledì|giovedì|venerdì|sabato)\s+(\d{1,2})\s+` +
+		`(Gennaio|Febbraio|Marzo|Aprile|Maggio|Giugno|Luglio|Agosto|Settembre|Ottobre|Novembre|Dicembre)\s+(\d{4})`)
+
 // extractFilmData scans the plain text for the given target date and
 // returns the films screening that day.
 func extractFilmData(text, targetDate string) []Film {
 	blocks := strings.Split(text, "@@TITLE@@")
 
-	// Matches Italian date strings as published on the site (e.g. "venerdì
-	// 24 Luglio 2026"): the day/month names must stay Italian since they're
-	// the literal words used by the source site.
-	dateRe := regexp.MustCompile(
-		`(?i)(domenica|lunedì|martedì|mercoledì|giovedì|venerdì|sabato)\s+(\d{1,2})\s+` +
-			`(Gennaio|Febbraio|Marzo|Aprile|Maggio|Giugno|Luglio|Agosto|Settembre|Ottobre|Novembre|Dicembre)\s+(\d{4})`)
 	timeRe := regexp.MustCompile(`\b\d{1,2}:\d{2}\b`)
+	// The marker counts only right after a showtime: every card also contains
+	// a hidden legend ("✱ Proiezione in lingua originale").
+	originalRe := regexp.MustCompile(`\d{1,2}:\d{2}[ \t\x{a0}]*✱`)
 	spaces := regexp.MustCompile(`\s+`)
 
 	var results []Film
@@ -184,7 +231,7 @@ func extractFilmData(text, targetDate string) []Film {
 				segment = segment[:i]
 			}
 			showtimes = append(showtimes, timeRe.FindAllString(segment, -1)...)
-			if strings.Contains(segment, "✱") {
+			if originalRe.MatchString(segment) {
 				originalVersion = true
 			}
 		}
@@ -505,6 +552,11 @@ func main() {
 		os.Exit(1)
 	}
 	text := htmlToText(rawHTML)
+	if !dateRe.MatchString(text) {
+		// Fail instead of overwriting the published schedule with an empty one.
+		fmt.Println("Errore: nessuna data trovata nella pagina (struttura cambiata o pagina di blocco)")
+		os.Exit(1)
+	}
 
 	numDays := 1
 	if *weekFlag {
