@@ -590,7 +590,7 @@ func writeRobotsAndSitemap(dir string) error {
   <url>
     <loc>%s</loc>
     <lastmod>%s</lastmod>
-    <changefreq>weekly</changefreq>
+    <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
 </urlset>

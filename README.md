@@ -5,7 +5,7 @@ Repo ai generated per leggere la programmazione del mio cinema preferito in un f
 Cinema inclusi: Odeon, Spazio Roma, Patronato Leone XIII e Araceli.
 
 Se sei una persona, al link https://girolamodaschio.github.io/cinema-vicenza/
-trovi, ogni settimana, la programmazione dei cinema di Vicenza.
+trovi la programmazione dei prossimi 7 giorni dei cinema di Vicenza, aggiornata ogni giorno.
 
 Se sei una macchina, trovi la programmazione in formato machine readable a questi link:
 

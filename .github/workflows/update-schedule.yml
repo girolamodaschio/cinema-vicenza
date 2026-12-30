@@ -2,9 +2,10 @@ name: Update Vicenza cinema schedules
 
 on:
   schedule:
-    # Every Thursday at 06:00 UTC (~08:00 Italian time in winter, 07:00 in
-    # summer/DST), the day the Odeon updates its weekly schedule
-    - cron: '0 6 * * 4'
+    # Every day at 04:17 UTC (05:17 Italian time in winter, 06:17 in summer):
+    # the cinemas update their schedules on different days of the week. The
+    # odd minute avoids GitHub's busiest times, when runs are delayed most.
+    - cron: '17 4 * * *'
   workflow_dispatch: {}   # also allows manual runs from GitHub
 
 permissions:
