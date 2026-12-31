@@ -1,54 +1,7 @@
 {
   "cinema": "Cinema Odeon Vicenza",
-  "updated_at": "30-12-2026 13:02 CET",
+  "updated_at": "31-12-2026 13:20 CET",
   "days": [
-    {
-      "date": "mercoledì 30 Dicembre 2026",
-      "date_iso": "2026-12-30",
-      "films": [
-        {
-          "title": "Nella gioia e nel dolore",
-          "showtimes": [
-            "15:45",
-            "20:30"
-          ],
-          "original_version": false,
-          "outdoor_screening": false
-        },
-        {
-          "title": "La storia infinita (die unendliche geschichte)(ried.)",
-          "showtimes": [
-            "16:00"
-          ],
-          "original_version": false,
-          "outdoor_screening": false
-        },
-        {
-          "title": "Wild horse nine",
-          "showtimes": [
-            "18:00"
-          ],
-          "original_version": true,
-          "outdoor_screening": false
-        },
-        {
-          "title": "Succedera’ questa notte",
-          "showtimes": [
-            "18:15"
-          ],
-          "original_version": false,
-          "outdoor_screening": false
-        },
-        {
-          "title": "Dune – parte tre – v. o.",
-          "showtimes": [
-            "20:45"
-          ],
-          "original_version": true,
-          "outdoor_screening": false
-        }
-      ]
-    },
     {
       "date": "giovedì 31 Dicembre 2026",
       "date_iso": "2026-12-31",
@@ -317,6 +270,53 @@
           "title": "Dune – parte tre – v. o.",
           "showtimes": [
             "21:30"
+          ],
+          "original_version": true,
+          "outdoor_screening": false
+        }
+      ]
+    },
+    {
+      "date": "mercoledì 6 Gennaio 2027",
+      "date_iso": "2027-01-06",
+      "films": [
+        {
+          "title": "Salute!",
+          "showtimes": [
+            "16:00"
+          ],
+          "original_version": false,
+          "outdoor_screening": false
+        },
+        {
+          "title": "The debut – la grande occasione",
+          "showtimes": [
+            "16:15",
+            "20:30"
+          ],
+          "original_version": false,
+          "outdoor_screening": false
+        },
+        {
+          "title": "Nella gioia e nel dolore",
+          "showtimes": [
+            "18:00"
+          ],
+          "original_version": false,
+          "outdoor_screening": false
+        },
+        {
+          "title": "Coward",
+          "showtimes": [
+            "18:15"
+          ],
+          "original_version": false,
+          "outdoor_screening": false
+        },
+        {
+          "title": "Dune – parte tre – v. o.",
+          "showtimes": [
+            "20:45"
           ],
           "original_version": true,
           "outdoor_screening": false

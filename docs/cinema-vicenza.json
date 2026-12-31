@@ -1,60 +1,13 @@
 {
-  "updated_at": "30-12-2026 13:02 CET",
+  "updated_at": "31-12-2026 13:20 CET",
   "cinemas": [
     {
       "id": "odeon",
       "name": "Cinema Odeon Vicenza",
       "url": "https://www.odeonline.it/programmazione/",
-      "updated_at": "30-12-2026 13:02 CET",
+      "updated_at": "31-12-2026 13:20 CET",
       "stale": false,
       "days": [
-        {
-          "date": "mercoledì 30 Dicembre 2026",
-          "date_iso": "2026-12-30",
-          "films": [
-            {
-              "title": "Nella gioia e nel dolore",
-              "showtimes": [
-                "15:45",
-                "20:30"
-              ],
-              "original_version": false,
-              "outdoor_screening": false
-            },
-            {
-              "title": "La storia infinita (die unendliche geschichte)(ried.)",
-              "showtimes": [
-                "16:00"
-              ],
-              "original_version": false,
-              "outdoor_screening": false
-            },
-            {
-              "title": "Wild horse nine",
-              "showtimes": [
-                "18:00"
-              ],
-              "original_version": true,
-              "outdoor_screening": false
-            },
-            {
-              "title": "Succedera’ questa notte",
-              "showtimes": [
-                "18:15"
-              ],
-              "original_version": false,
-              "outdoor_screening": false
-            },
-            {
-              "title": "Dune – parte tre – v. o.",
-              "showtimes": [
-                "20:45"
-              ],
-              "original_version": true,
-              "outdoor_screening": false
-            }
-          ]
-        },
         {
           "date": "giovedì 31 Dicembre 2026",
           "date_iso": "2026-12-31",
@@ -328,36 +281,24 @@
               "outdoor_screening": false
             }
           ]
-        }
-      ]
-    },
-    {
-      "id": "spazio-roma",
-      "name": "Cinema Spazio Roma",
-      "url": "https://www.spazio-roma.it/cinema/",
-      "updated_at": "30-12-2026 13:02 CET",
-      "stale": false,
-      "days": [
+        },
         {
-          "date": "mercoledì 30 Dicembre 2026",
-          "date_iso": "2026-12-30",
+          "date": "mercoledì 6 Gennaio 2027",
+          "date_iso": "2027-01-06",
           "films": [
             {
-              "title": "Avengers: Doomsday - ATMOS",
+              "title": "Salute!",
               "showtimes": [
-                "15:00",
-                "18:15",
-                "21:30"
+                "16:00"
               ],
               "original_version": false,
               "outdoor_screening": false
             },
             {
-              "title": "Dune - Parte Tre",
+              "title": "The debut – la grande occasione",
               "showtimes": [
-                "15:00",
-                "18:15",
-                "21:30"
+                "16:15",
+                "20:30"
               ],
               "original_version": false,
               "outdoor_screening": false
@@ -365,45 +306,38 @@
             {
               "title": "Nella gioia e nel dolore",
               "showtimes": [
-                "15:00",
-                "19:00",
-                "21:30"
+                "18:00"
               ],
               "original_version": false,
               "outdoor_screening": false
             },
             {
-              "title": "Jumanji: Open World",
+              "title": "Coward",
               "showtimes": [
-                "15:00",
-                "17:15"
+                "18:15"
               ],
               "original_version": false,
               "outdoor_screening": false
             },
             {
-              "title": "Bentornati al Sud",
+              "title": "Dune – parte tre – v. o.",
               "showtimes": [
-                "15:00",
-                "17:30",
-                "19:30",
-                "21:30"
+                "20:45"
               ],
-              "original_version": false,
-              "outdoor_screening": false
-            },
-            {
-              "title": "Salute!",
-              "showtimes": [
-                "17:00",
-                "19:30",
-                "21:30"
-              ],
-              "original_version": false,
+              "original_version": true,
               "outdoor_screening": false
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "spazio-roma",
+      "name": "Cinema Spazio Roma",
+      "url": "https://www.spazio-roma.it/cinema/",
+      "updated_at": "31-12-2026 13:20 CET",
+      "stale": false,
+      "days": [
         {
           "date": "giovedì 31 Dicembre 2026",
           "date_iso": "2026-12-31",
@@ -898,6 +832,101 @@
               "outdoor_screening": false
             }
           ]
+        },
+        {
+          "date": "mercoledì 6 Gennaio 2027",
+          "date_iso": "2027-01-06",
+          "films": [
+            {
+              "title": "Dune Parte Tre - Atmos",
+              "showtimes": [
+                "15:00"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Vietato ai minorati",
+              "showtimes": [
+                "15:00",
+                "16:40",
+                "18:20"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Bentornati al Sud",
+              "showtimes": [
+                "15:00",
+                "17:00",
+                "19:30",
+                "21:30"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Jumanji: Open World",
+              "showtimes": [
+                "15:00",
+                "17:15"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Angry Birds 3 - Terremoto in famiglia",
+              "showtimes": [
+                "15:00"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Salute!",
+              "showtimes": [
+                "17:00",
+                "19:10"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Avengers: Doomsday",
+              "showtimes": [
+                "17:45",
+                "20:45"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Rocky sono io",
+              "showtimes": [
+                "19:10",
+                "21:00"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Dune - Parte Tre",
+              "showtimes": [
+                "20:30"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "Werwulf",
+              "showtimes": [
+                "21:30"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            }
+          ]
         }
       ]
     },
@@ -905,31 +934,9 @@
       "id": "patronato-leone-xiii",
       "name": "Cinema Patronato Leone XIII",
       "url": "https://www.patronatoleone13.org/cinema/",
-      "updated_at": "30-12-2026 13:02 CET",
+      "updated_at": "31-12-2026 13:20 CET",
       "stale": false,
       "days": [
-        {
-          "date": "mercoledì 30 Dicembre 2026",
-          "date_iso": "2026-12-30",
-          "films": [
-            {
-              "title": "DUNE - PARTE TRE",
-              "showtimes": [
-                "17:30"
-              ],
-              "original_version": false,
-              "outdoor_screening": false
-            },
-            {
-              "title": "BENTORNATI AL SUD",
-              "showtimes": [
-                "20:30"
-              ],
-              "original_version": false,
-              "outdoor_screening": false
-            }
-          ]
-        },
         {
           "date": "giovedì 31 Dicembre 2026",
           "date_iso": "2026-12-31",
@@ -1030,6 +1037,29 @@
               "outdoor_screening": false
             }
           ]
+        },
+        {
+          "date": "mercoledì 6 Gennaio 2027",
+          "date_iso": "2027-01-06",
+          "films": [
+            {
+              "title": "SALUTE!",
+              "showtimes": [
+                "16:00",
+                "20:30"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            },
+            {
+              "title": "JUMANJI: OPEN WORLD",
+              "showtimes": [
+                "18:00"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            }
+          ]
         }
       ]
     },
@@ -1037,31 +1067,9 @@
       "id": "araceli",
       "name": "Cinema Araceli",
       "url": "https://www.araceli.it/cinema/",
-      "updated_at": "30-12-2026 13:02 CET",
+      "updated_at": "31-12-2026 13:20 CET",
       "stale": false,
       "days": [
-        {
-          "date": "mercoledì 30 Dicembre 2026",
-          "date_iso": "2026-12-30",
-          "films": [
-            {
-              "title": "La Venere elettrica",
-              "showtimes": [
-                "18:45"
-              ],
-              "original_version": false,
-              "outdoor_screening": false
-            },
-            {
-              "title": "I Swear",
-              "showtimes": [
-                "21:00"
-              ],
-              "original_version": false,
-              "outdoor_screening": false
-            }
-          ]
-        },
         {
           "date": "giovedì 31 Dicembre 2026",
           "date_iso": "2026-12-31",
@@ -1168,6 +1176,22 @@
                 "15:30",
                 "18:15",
                 "21:00"
+              ],
+              "original_version": false,
+              "outdoor_screening": false
+            }
+          ]
+        },
+        {
+          "date": "mercoledì 6 Gennaio 2027",
+          "date_iso": "2027-01-06",
+          "films": [
+            {
+              "title": "Cambiare l'acqua ai fiori",
+              "showtimes": [
+                "15:00",
+                "17:45",
+                "20:30"
               ],
               "original_version": false,
               "outdoor_screening": false
